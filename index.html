@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>DISTRITO CAPITAL ROLEPLAY - LAUNCHER</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+/* ANIMACIÓN CINEMATIC FADE IN */
+@keyframes cinematicFade {
+    0% { opacity: 0; filter: brightness(0); }
+    100% { opacity: 1; filter: brightness(1); }
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Orbitron;
+    background: #05060a;
+    color: white;
+    animation: cinematicFade 3s ease-out forwards;
+}
+
+#canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -2; }
+.overlay { position: absolute; width: 100%; height: 100%; background: radial-gradient(circle at center, transparent 0%, #000 90%); z-index: -1; }
+
+/* TOP BAR */
+.top {
+    position: absolute; top: 0; width: 100%; height: 70px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 40px; box-sizing: border-box;
+    backdrop-filter: blur(5px);
+    border-bottom: 1px solid rgba(0,255,255,0.1);
+}
+.logo { font-weight: 800; color: cyan; letter-spacing: 3px; }
+.menu button { background: none; border: none; color: #aaa; margin: 0 15px; cursor: pointer; font-family: Orbitron; transition: 0.2s;}
+.menu button:hover { color: cyan; text-shadow: 0 0 10px cyan;}
+
+/* MAIN CONTAINER */
+.container {
+    position: absolute; top: 70px; width: 100%; height: calc(100% - 70px);
+    display: grid; grid-template-columns: 1fr 400px;
+}
+
+/* LEFT HERO */
+.hero { padding: 80px; display: flex; flex-direction: column; justify-content: center; }
+.title {
+    font-size: clamp(40px, 5vw, 70px);
+    background: linear-gradient(90deg, cyan, magenta);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.desc { max-width: 500px; color: #aaa; margin-top: 20px; line-height: 1.5; }
+.play {
+    margin-top: 40px; width: 260px; padding: 18px; border: none; cursor: pointer;
+    font-weight: 800; font-family: Orbitron; font-size: 16px;
+    background: linear-gradient(90deg, cyan, magenta); color: black;
+    border-radius: 10px; transition: 0.3s;
+}
+.play:hover { transform: scale(1.05); box-shadow: 0 0 15px rgba(0,255,255,0.5); }
+
+/* RIGHT PANEL */
+.panel {
+    padding: 25px; background: rgba(0,0,0,0.4);
+    border-left: 1px solid rgba(0,255,255,0.1);
+    backdrop-filter: blur(10px);
+    display: flex; flex-direction: column; gap: 15px; overflow-y: auto;
+}
+.card { background: rgba(0,0,0,0.6); border: 1px solid rgba(0,255,255,0.1); border-radius: 10px; padding: 15px; }
+.online { color: lime; text-shadow: 0 0 5px lime; }
+.offline { color: red; text-shadow: 0 0 5px red; }
+
+/* CARRUSEL DE IMÁGENES */
+.carousel-container {
+    width: 100%; height: 120px; overflow: hidden; border-radius: 8px; position: relative;
+    border: 1px solid rgba(0,255,255,0.1);
+}
+.carousel-slide {
+    width: 100%; height: 100%; display: none; background-size: cover; background-position: center;
+    animation: fadeCarousel 1s;
+}
+@keyframes fadeCarousel { from {opacity: 0.4} to {opacity: 1} }
+
+/* PROGRESS BARS */
+.progress { height: 8px; background: #111; border-radius: 20px; overflow: hidden; margin-top: 10px;}
+.bar { height: 100%; width: 100%; background: linear-gradient(90deg, cyan, magenta); transform-origin: left; transform: scaleX(0); transition: transform 0.2s; }
+
+/* BOTÓN DESCARGA */
+.btn-download {
+    width: 100%; padding: 10px; margin-top: 10px; border: 1px solid cyan; background: rgba(0,255,255,0.1);
+    color: cyan; font-family: Orbitron; font-weight: bold; cursor: pointer; border-radius: 5px; transition: 0.2s;
+}
+.btn-download:hover { background: cyan; color: black; }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div class="overlay"></div>
+
+<div class="top">
+    <div class="logo">DISTRITO CAPITAL ROLEPLAY</div>
+    <div class="menu">
+        <button onclick="abrirLink('https://discord.gg/bzsrrNaVBY')">DISCORD</button> 
+        <button onclick="abrirLink('https://tiktok.com/@distritocapitalrpmtasa')">TIKTOK</button> 
+        <button onclick="abrirLink('http://bit.ly/distrito-capital-rp')">FORO</button>
+    </div>
+</div>
+
+<div class="container">
+    <div class="hero">
+        <div class="title">DISTRITO CAPITAL</div>
+        <div class="desc">Experiencia roleplay avanzada dentro de MTA:SA con economía dinámica, trabajos reales y sistema de progresión persistente.</div>
+        <button class="play" id="play">JUGAR AHORA</button>
+    </div>
+
+    <div class="panel">
+        <div class="card">
+            <h3>SERVIDOR</h3>
+            <p id="server-status" class="offline">CONSULTANDO...</p>
+            <small>166.1.88.175:22003</small>
+        </div>
+
+        <div class="card">
+            <h3>JUGADORES</h3>
+            <h2 id="player-count">-- / --</h2>
+        </div>
+
+        <div class="card">
+            <h3>PRE-DESCARGA (MODS)</h3>
+            <small id="cache-text">Descarga el caché para entrar sin pantallas de carga.</small>
+            <div class="progress"><div class="bar" id="cache-bar"></div></div>
+            <button class="btn-download" id="btn-descargar">DESCARGAR CACHÉ</button>
+        </div>
+
+        <div class="card">
+            <h3>GALERÍA</h3>
+            <div class="carousel-container">
+                <div class="carousel-slide" style="display:block; background-image: url('./assets/foto1.png');"></div>
+                <div class="carousel-slide" style="background-image: url('./assets/foto2.png');"></div>
+                <div class="carousel-slide" style="background-image: url('./assets/foto3.png');"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const { exec } = require("child_process");
+const { ipcRenderer, shell } = require('electron');
+const http = require('http');
+const os = require('os'); 
+const fs = require('fs');
+const path = require('path');
+const extract = require('extract-zip'); 
+const { GameDig } = require('gamedig'); // <-- AÑADE ESTA NUEVA LÍNEA
+
+// --- 1. ABRIR ENLACES EXTERNOS ---
+function abrirLink(url) {
+    shell.openExternal(url);
+}
+
+// --- 2. FONDO 3D WEBGL (OPTIMIZADO) ---
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+const geometry = new THREE.BufferGeometry();
+const particlesCount = 700;
+const posArray = new Float32Array(particlesCount * 3);
+for(let i = 0; i < particlesCount * 3; i++) { posArray[i] = (Math.random() - 0.5) * 10; }
+geometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+const material = new THREE.PointsMaterial({ size: 0.02, color: 0x00ffff });
+const particlesMesh = new THREE.Points(geometry, material);
+scene.add(particlesMesh);
+camera.position.z = 3;
+
+function animate() {
+    requestAnimationFrame(animate);
+    particlesMesh.rotation.y += 0.001;
+    particlesMesh.rotation.x += 0.0005;
+    renderer.render(scene, camera);
+}
+animate();
+
+// --- 3. CARRUSEL DE IMÁGENES ---
+let slideIndex = 0;
+const slides = document.getElementsByClassName("carousel-slide");
+setInterval(() => {
+    for (let i = 0; i < slides.length; i++) slides[i].style.display = "none";
+    slideIndex++;
+    if (slideIndex > slides.length) slideIndex = 1;
+    slides[slideIndex - 1].style.display = "block";
+}, 4000);
+
+// --- 4. CONSULTA DIRECTA VÍA PUERTO TCP (Con Pase VIP) ---
+function fetchServerStatus() {
+    // Configuramos la llave secreta para saltar la seguridad de MTA
+    const opciones = {
+        hostname: '166.1.88.175',
+        port: 22005,
+        path: '/launcher_api/call/getDatos',
+        method: 'GET',
+        auth: 'api_launcher:123456' // <--- Nuestro usuario y clave ficticios
+    };
+
+    http.get(opciones, (response) => {
+        let rawData = '';
+        
+        response.on('data', (chunk) => {
+            rawData += chunk;
+        });
+        
+        response.on('end', () => {
+            try {
+                // Si la llave funciona, MTA nos da los números
+                const data = JSON.parse(rawData); 
+                
+                document.getElementById('server-status').innerText = 'ONLINE';
+                document.getElementById('server-status').className = 'online';
+                document.getElementById('player-count').innerText = `${data[0]} / ${data[1]}`;
+            } catch (e) {
+                document.getElementById('server-status').innerText = 'OFFLINE';
+                document.getElementById('server-status').className = 'offline';
+                document.getElementById('player-count').innerText = '0 / 0';
+            }
+        });
+    }).on('error', (err) => {
+        document.getElementById('server-status').innerText = 'OFFLINE';
+        document.getElementById('server-status').className = 'offline';
+        document.getElementById('player-count').innerText = '0 / 0';
+    });
+}
+
+fetchServerStatus();
+setInterval(fetchServerStatus, 60000);
+
+// --- 5. SISTEMA DE PRE-DESCARGA Y EXTRACCIÓN DIRECTA ---
+document.getElementById('btn-descargar').addEventListener('click', () => {
+    const urlDescarga = "http://166.1.88.175/cache.zip"; 
+
+    const boton = document.getElementById('btn-descargar');
+    const texto = document.getElementById('cache-text');
+    const barra = document.getElementById('cache-bar');
+    
+    boton.disabled = true;
+    boton.innerText = "DESCARGANDO...";
+    
+    // SOLUCIÓN: Guardar en la carpeta Temp de Windows (Siempre tiene permisos)
+    const rutaDestino = path.join(os.tmpdir(), 'cache_servidor.zip');
+    const archivo = fs.createWriteStream(rutaDestino);
+
+    // Si Windows bloquea la escritura, lo detectamos al instante
+    archivo.on('error', (err) => {
+        console.error("Error al escribir el archivo:", err);
+        texto.innerText = 'Error al guardar el archivo temporal.';
+        boton.disabled = false;
+        boton.innerText = 'REINTENTAR';
+    });
+
+    http.get(urlDescarga, (response) => {
+        if (response.statusCode !== 200) {
+            texto.innerText = 'Error en el servidor de descargas.';
+            boton.disabled = false;
+            boton.innerText = 'REINTENTAR';
+            return;
+        }
+
+        const totalSize = parseInt(response.headers['content-length'], 10);
+        let downloadedSize = 0;
+
+        response.on('data', (chunk) => {
+            downloadedSize += chunk.length;
+            if (totalSize) {
+                const porcentaje = (downloadedSize / totalSize) * 100;
+                barra.style.transform = `scaleX(${porcentaje / 100})`;
+                texto.innerText = `Descargando: ${Math.round(porcentaje)}%`;
+            } else {
+                texto.innerText = `Descargando: ${(downloadedSize / 1024 / 1024).toFixed(2)} MB`;
+            }
+        });
+
+        response.pipe(archivo);
+
+        archivo.on('finish', async () => {
+            archivo.close();
+            texto.innerText = 'Descomprimiendo archivos...';
+            boton.innerText = 'INSTALANDO...';
+            boton.style.background = 'orange';
+            boton.style.color = 'black';
+
+            try {
+                // Ruta por defecto de recursos de MTA San Andreas
+                const mtaPath = "C:\\Program Files (x86)\\MTA San Andreas 1.6\\mods\\deathmatch\\resources";
+                
+                // Extraer el archivo .zip directamente ahí
+                await extract(rutaDestino, { dir: mtaPath });
+                
+                // Borrar el .zip temporal
+                fs.unlink(rutaDestino, () => {});
+
+                texto.innerText = '¡Caché instalado correctamente!';
+                boton.innerText = 'LISTO';
+                boton.style.background = 'lime';
+            } catch (err) {
+                console.error('Error durante la extracción:', err);
+                texto.innerText = 'Error al descomprimir. Verifica la ruta o abre como Admin.';
+                boton.disabled = false;
+                boton.innerText = 'REINTENTAR';
+                boton.style.background = 'red';
+                fs.unlink(rutaDestino, () => {}); 
+            }
+        });
+    }).on('error', (err) => {
+        fs.unlink(rutaDestino, () => {}); 
+        texto.innerText = 'Error en la conexión con el VPS.';
+        boton.disabled = false;
+        boton.innerText = 'REINTENTAR';
+    });
+});
+
+// --- 6. EJECUTAR MTA ---
+document.getElementById("play").onclick = () => {
+    const btn = document.getElementById("play");
+    btn.innerText = "CONECTANDO...";
+    btn.disabled = true;
+    
+    exec(`start mtasa://166.1.88.175:22003`, (err) => {
+        setTimeout(() => {
+            btn.innerText = "JUGAR AHORA";
+            btn.disabled = false;
+        }, 3000);
+    });
+};
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
